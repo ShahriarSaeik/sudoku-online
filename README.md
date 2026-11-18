@@ -1,10 +1,11 @@
 # Sudoku Online
 
-A free, ad-free Sudoku game for the browser, with a **daily puzzle** and four difficulty levels. Every puzzle has exactly one solution.
+A free, ad-free Sudoku game for the browser, with **endless numbered levels**, a **daily puzzle** and four difficulty modes. Every puzzle has exactly one solution.
 
 **▶ Play it on [WebGame.fun](https://webgame.fun/)**, a site with free browser games (no download or sign-up). It also runs on this repository's GitHub Pages site.
 
 ## Features
+- **Levels:** an endless run of numbered levels. Level N is the same puzzle for everyone, and it gets harder as N grows (40 clues at levels 1 to 3, one fewer every three levels, down to 25 from level 46). Solve a level to unlock the next, go back to any solved level, and earn up to 3 stars (3 = no mistakes and no hints, 2 = up to 2 mistakes and no hints, 1 = otherwise).
 - **Daily puzzle:** everyone gets the same puzzle on the same date. It is seeded by the date, so no server is needed.
 - **Easy, Medium, Hard and Expert:** 40, 33, 28 and 25 starting clues.
 - **One solution guaranteed:** after each clue is removed, a backtracking solver checks the puzzle still has exactly one solution. If not, the clue is put back.
@@ -14,7 +15,7 @@ A free, ad-free Sudoku game for the browser, with a **daily puzzle** and four di
   - Mistakes are highlighted and counted.
   - Highlights for the selected row, column and box, and for matching digits.
   - Each digit button shows how many of that digit are still to place.
-- **Autosave:** the game is saved in your browser, one save per difficulty.
+- **Autosave:** the game is saved in your browser, one save per mode, plus your level progress.
 - **Light and dark** themes follow your system setting.
 - **Keyboard:** 1–9 enter, 0 or Backspace erase, N notes, Z undo, H hint, arrow keys move.
 - Responsive layout that fits phones, desktops and iframes.

@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sudoku Online – free daily and classic Sudoku</title>
-<meta name="description" content="Play Sudoku free in your browser: a daily puzzle plus Easy, Medium, Hard and Expert, each with one solution. Notes, undo, hints and autosave.">
+<title>Sudoku Online – free daily, classic and endless levels</title>
+<meta name="description" content="Play Sudoku free in your browser: endless numbered levels, a daily puzzle and Easy to Expert, each with one solution. Notes, undo, hints, autosave.">
 <meta name="theme-color" content="#f6f3ec">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232457c5'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.4' stroke-linecap='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='2'/%3E%3Cpath d='M9.17 3.5v17M14.83 3.5v17M3.5 9.17h17M3.5 14.83h17'/%3E%3C/g%3E%3Crect x='9.17' y='9.17' width='5.66' height='5.66' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #f6f3ec; --paper: #fffdf8; --ink: #1f2430; --muted: #6b7180; --line: #c9c3b6; --thick: #3a3f4c;
     --given: #1f2430; --entry: #2457c5; --wrong: #c73b3b; --sel: #ffe9a8; --peer: #f1ece0; --same: #ffd86b;
-    --btn: #ebe5d8; --btn-h: #e0d8c6; --accent: #2457c5;
+    --btn: #ebe5d8; --btn-h: #e0d8c6; --accent: #2457c5; --on-accent: #fff; --star: #e0a526;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #15171d; --paper: #1d2029; --ink: #e9ebf2; --muted: #9aa0b0; --line: #3a3e4a; --thick: #8a90a0;
       --given: #e9ebf2; --entry: #7ea6ff; --wrong: #ff7b7b; --sel: #4a3f1d; --peer: #262a35; --same: #6a5520;
-      --btn: #2a2e3a; --btn-h: #343949; --accent: #7ea6ff;
+      --btn: #2a2e3a; --btn-h: #343949; --accent: #7ea6ff; --on-accent: #0f1a33; --star: #f0b93a;
     }
   }
   * { box-sizing: border-box; }
@@ -29,10 +30,23 @@
     -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
   }
   header { max-width: 640px; width: 100%; margin: 0 auto; padding: 10px 14px 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
-  h1 { margin: 0; font-size: 1.15rem; letter-spacing: .01em; }
+  h1 { margin: 0; font-size: 1.15rem; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
+  .mark { width: 26px; height: 26px; flex: none; color: var(--on-accent); }
+  .mark .tile { fill: var(--accent); }
+  .mark .cellhi { fill: currentColor; }
+  .mark g { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+  .ic { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   .meta { display: flex; gap: 10px; align-items: center; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
   .meta b { color: var(--ink); }
+  .lvl { display: flex; align-items: center; gap: 2px; }
+  .lvl[hidden] { display: none; }
+  .lvl button { min-height: 28px; width: 28px; padding: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+  .lvl button::after { content: ""; position: absolute; inset: -4px; } /* 36px hit area, layout unchanged */
+  .lvl .ic { width: 18px; height: 18px; }
+  .lvl b { min-width: 4.2em; text-align: center; white-space: nowrap; }
+  @media (max-width: 400px) { .meta { gap: 7px; } }
   select { font: inherit; font-size: .85rem; color: var(--ink); background: var(--btn); border: 0; border-radius: 8px; padding: 6px 8px; }
+  select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   main { min-height: 0; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 6px 14px; }
   #wrap { position: relative; width: 300px; height: 300px; }
   #grid {
@@ -43,7 +57,15 @@
     position: relative; display: flex; align-items: center; justify-content: center;
     border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
     font-weight: 500; color: var(--entry); cursor: pointer; background: var(--paper); padding: 0; border-radius: 0; min-height: 0;
+    transition: background-color .09s linear, color .15s ease;
   }
+  .c .d { display: block; }
+  .c .d.pop { animation: pop .22s cubic-bezier(.3,1.5,.5,1); }
+  .c .d.shake { animation: shake .3s ease; }
+  .c.hint { animation: hintGlow .75s ease-out; }
+  @keyframes pop { 0% { transform: scale(.55); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+  @keyframes hintGlow { 0% { box-shadow: inset 0 0 0 0 var(--accent); } 30% { box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 14px 2px var(--accent); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
   .c:nth-child(9n) { border-right: 0; }
   .c:nth-child(n+73) { border-bottom: 0; }
   .c.br { border-right: 2px solid var(--thick); }
@@ -53,46 +75,75 @@
   .c.same { background: var(--same); }
   .c.sel { background: var(--sel); }
   .c.wrong { color: var(--wrong); }
-  .c.flash { animation: flash .5s ease; }
-  @keyframes flash { 50% { background: var(--same); } }
+  .c.flash { animation: flash .45s ease-in-out; }
+  @keyframes flash { 0%, 100% { background-color: var(--paper); } 50% { background-color: var(--same); } }
+  #grid.enter { animation: boardIn .26s ease-out; }
+  @keyframes boardIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
   .notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); font-weight: 500; color: var(--muted); }
   .notes span { display: flex; align-items: center; justify-content: center; line-height: 1; }
   .pad { max-width: 640px; width: 100%; margin: 0 auto; padding: 4px 14px 2px; }
   .digits { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
   .tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 6px; }
-  button { font: inherit; color: var(--ink); background: var(--btn); border: 0; border-radius: 9px; cursor: pointer; padding: 8px 4px; min-height: 38px; }
+  button { font: inherit; color: var(--ink); background: var(--btn); border: 0; border-radius: 9px; cursor: pointer; padding: 8px 4px; min-height: 38px; transition: background-color .15s ease, color .15s ease, transform .1s ease, opacity .15s ease; }
+  button:active:not(:disabled) { transform: scale(.95); }
   button:hover { background: var(--btn-h); }
   button:disabled { opacity: .35; cursor: default; }
   button:focus-visible, .c:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .digits button { font-size: 1.25rem; font-weight: 600; color: var(--entry); position: relative; padding: 6px 0 10px; }
   .digits button small { position: absolute; bottom: 2px; left: 0; right: 0; font-size: .6rem; color: var(--muted); font-weight: 500; }
-  .tools button { font-size: .8rem; }
-  .tools button.on { background: var(--accent); color: #fff; }
-  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); border-radius: 6px; padding: 14px; z-index: 3; }
-  .overlay.show { display: flex; }
+  .tools button { font-size: .8rem; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .tools button.on { background: var(--accent); color: var(--on-accent); }
+  @media (max-width: 400px) { .tools button { padding-left: 2px; padding-right: 2px; font-size: .76rem; } }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); border-radius: 6px; padding: 14px; z-index: 3;
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .2s; }
+  .overlay.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease; }
+  .overlay .card { opacity: 0; transform: translateY(8px) scale(.96); transition: transform .24s cubic-bezier(.2,.8,.3,1), opacity .2s ease; }
+  .overlay.show .card { opacity: 1; transform: none; }
+  .stars { white-space: nowrap; }
+  .st { display: inline-block; color: var(--star); }
+  .st.off { color: var(--muted); }
+  .overlay.show .st { animation: starPop .38s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(var(--i) * 110ms + 220ms); }
+  @keyframes starPop { from { opacity: 0; transform: scale(.3) rotate(-25deg); } to { opacity: 1; transform: none; } }
   .card { background: var(--paper); color: var(--ink); border-radius: 12px; padding: 18px 20px; max-width: 320px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
   .card h2 { margin: 0 0 6px; font-size: 1.25rem; }
   .card p { margin: 4px 0 12px; color: var(--muted); line-height: 1.45; font-size: .92rem; }
   .card ul { text-align: left; padding-left: 18px; margin: 0 0 12px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
   .card .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .card button { padding: 8px 14px; }
-  .card button.primary { background: var(--accent); color: #fff; }
+  .card button.primary { background: var(--accent); color: var(--on-accent); }
+  .card button { min-height: 40px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   footer { font-size: .72rem; color: var(--muted); text-align: center; padding: 4px 14px 8px; }
   footer a { color: var(--accent); text-decoration: none; }
   @media (max-height: 560px) { footer { display: none; } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8l9.6-9.6a2 2 0 0 1 2.8 0l5.6 5.6a2 2 0 0 1 0 2.8L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+</svg>
 <header>
-  <h1>Sudoku</h1>
+  <h1><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="tile" width="24" height="24" rx="6"/><rect class="cellhi" x="9.17" y="9.17" width="5.66" height="5.66"/><g><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.17 3.5v17M14.83 3.5v17M3.5 9.17h17M3.5 14.83h17"/></g></svg><span>Sudoku</span></h1>
   <div class="meta">
     <select id="mode" aria-label="Puzzle type">
+      <option value="levels">Levels</option>
       <option value="daily">Daily</option>
       <option value="easy">Easy</option>
       <option value="medium">Medium</option>
       <option value="hard">Hard</option>
       <option value="expert">Expert</option>
     </select>
+    <span class="lvl" id="lvlNav" hidden>
+      <button id="lvlPrev" aria-label="Previous level" title="Previous level"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
+      <b id="lvlLabel">Level 1</b>
+      <button id="lvlNext" aria-label="Next level" title="Next level"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
+    </span>
     <span>Mistakes <b id="mistakes">0</b></span>
     <span><b id="time">0:00</b></span>
   </div>
@@ -105,6 +156,13 @@
         <h2 id="winTitle">Solved!</h2>
         <p id="winText"></p>
         <div class="row"><button class="primary" id="newBtn2">New puzzle</button></div>
+      </div>
+    </div>
+    <div class="overlay" id="confirmOv" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+      <div class="card">
+        <h2 id="confirmTitle">Are you sure?</h2>
+        <p id="confirmText"></p>
+        <div class="row"><button id="confirmNo">Cancel</button><button class="primary" id="confirmYes">OK</button></div>
       </div>
     </div>
     <div class="overlay" id="helpOv" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
@@ -124,11 +182,11 @@
 <div class="pad">
   <div class="digits" id="digits"></div>
   <div class="tools">
-    <button id="undoBtn" title="Undo (Z)">↶ Undo</button>
-    <button id="eraseBtn" title="Erase (Backspace)">⌫ Erase</button>
-    <button id="notesBtn" title="Notes (N)" aria-pressed="false">✎ Notes</button>
-    <button id="hintBtn" title="Hint (H)">💡 Hint</button>
-    <button id="newBtn" title="New puzzle">↻ New</button>
+    <button id="undoBtn" title="Undo (Z)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-undo"/></svg><span>Undo</span></button>
+    <button id="eraseBtn" title="Erase (Backspace)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-erase"/></svg><span>Erase</span></button>
+    <button id="notesBtn" title="Notes (N)" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-pencil"/></svg><span>Notes</span></button>
+    <button id="hintBtn" title="Hint (H)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-bulb"/></svg><span>Hint</span></button>
+    <button id="newBtn" title="New puzzle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-redo"/></svg><span id="newLbl">New</span></button>
   </div>
 </div>
 <footer>
@@ -142,6 +200,9 @@
 (() => {
   'use strict';
   const GIVENS = { easy: 40, medium: 33, hard: 28, expert: 25, daily: 31 };
+  // Levels mode: level N has a fixed puzzle; clues drop by 1 every 3 levels, from 40 down to 25 (level 46 on)
+  const levelGivens = n => Math.max(25, 40 - Math.floor((n - 1) / 3));
+  const levelSeed = n => { let h = 2166136261; const t = 'lvl' + n; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) || 1; };
   const el = id => document.getElementById(id);
   const store = {
     get(k, d) { try { const v = localStorage.getItem('wgsudoku.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -179,7 +240,7 @@
   }
 
   // ---- Puzzle generation: sudoku.js makes a random full grid, then cells are removed while the solution stays unique ----
-  function makePuzzle(mode, seed) {
+  function makePuzzle(mode, seed, targetGivens) {
     const rnd = mulberry32(seed);
     const realRandom = Math.random;
     Math.random = rnd; // sudoku.js uses Math.random; seeding it makes the Daily puzzle the same for everyone
@@ -190,7 +251,7 @@
     const order = [...Array(81).keys()];
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     let givens = 81;
-    const target = GIVENS[mode];
+    const target = targetGivens || GIVENS[mode];
     for (const i of order) {
       if (givens <= target) break;
       const keep = puz[i];
@@ -206,21 +267,34 @@
   let S = null; // { mode, seed, puz, sol, val, notes, mistakes, hints, elapsed, done }
   let sel = -1, notesMode = false, history = [], tStart = 0;
 
+  // Levels progress: cur = level on screen, max = highest unlocked, stars = { level: 1..3 }
+  const lv = (() => {
+    const v = store.get('levels', null) || {};
+    const max = Math.max(1, Math.floor(+v.max) || 1);
+    return { cur: Math.min(max, Math.max(1, Math.floor(+v.cur) || 1)), max, stars: (v.stars && typeof v.stars === 'object') ? v.stars : {} };
+  })();
+  const saveLv = () => store.set('levels', lv);
+  const starsFor = g => (g.hints === 0 && g.mistakes === 0) ? 3 : (g.hints === 0 && g.mistakes <= 2) ? 2 : 1;
+
+  let fx = null; // one-shot cell effect for the next render: { i, k: 'pop' | 'shake' | 'hint' }
+  function boardIn() { const g = el('grid'); g.classList.remove('enter'); void g.offsetWidth; g.classList.add('enter'); }
+
   function newGame(mode, keepDailySeed) {
-    const seed = mode === 'daily' ? todayKey() : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-    const { puz, sol } = makePuzzle(mode, seed);
-    S = { mode, seed, puz, sol, val: puz.slice(), notes: new Array(81).fill(0), mistakes: 0, hints: 0, elapsed: 0, done: false };
+    const isLv = mode === 'levels';
+    const seed = mode === 'daily' ? todayKey() : isLv ? levelSeed(lv.cur) : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    const { puz, sol } = makePuzzle(mode, seed, isLv ? levelGivens(lv.cur) : 0);
+    S = { mode, seed, level: isLv ? lv.cur : undefined, puz, sol, val: puz.slice(), notes: new Array(81).fill(0), mistakes: 0, hints: 0, elapsed: 0, done: false };
     history = []; sel = puz.indexOf(0); tStart = performance.now();
     el('winOv').classList.remove('show');
-    save(); render();
+    save(); render(); boardIn();
   }
 
   function load(mode) {
     const s = store.get('game.' + mode, null);
-    if (s && s.puz && (mode !== 'daily' || s.seed === todayKey())) {
+    if (s && s.puz && (mode !== 'daily' || s.seed === todayKey()) && (mode !== 'levels' || s.level === lv.cur)) {
       S = s; history = []; sel = S.val.indexOf(0); tStart = performance.now();
       el('winOv').classList.remove('show');
-      render();
+      render(); boardIn();
       if (S.done) showWin();
       return true;
     }
@@ -248,12 +322,13 @@
     history.push({ i, val: S.val[i], notes: S.notes[i], cleared: [], digit: v });
     const h = history[history.length - 1];
     S.val[i] = v; S.notes[i] = 0;
+    fx = v ? { i, k: isHint ? 'hint' : v !== S.sol[i] ? 'shake' : 'pop' } : null;
     if (v) {
       // remove this digit from notes in the same row, column and box
       for (const j of peersOf(i)) if (S.notes[j] & (1 << v)) { h.cleared.push(j); S.notes[j] &= ~(1 << v); }
       if (v !== S.sol[i]) S.mistakes++;
     }
-    if (S.val.every((x, k) => x === S.sol[k])) { S.done = true; save(); render(); flashAll(); setTimeout(showWin, 700); return; }
+    if (S.val.every((x, k) => x === S.sol[k])) { S.done = true; if (S.mode === 'levels') { lv.stars[S.level] = Math.max(lv.stars[S.level] || 0, starsFor(S)); lv.max = Math.max(lv.max, S.level + 1); saveLv(); } save(); render(); flashAll(); setTimeout(showWin, 700); return; }
     save(); render();
     if (v && v === S.sol[i]) flashUnits(i);
   }
@@ -294,6 +369,7 @@
       b.className = 'c' + (COL(i) % 3 === 2 && COL(i) < 8 ? ' br' : '') + (ROW(i) % 3 === 2 && ROW(i) < 8 ? ' bb' : '');
       b.setAttribute('role', 'gridcell');
       b.addEventListener('pointerdown', ev => { ev.preventDefault(); sel = i; render(); });
+      b.addEventListener('animationend', e => { if (e.target === b && e.animationName === 'hintGlow') b.classList.remove('hint'); });
       g.appendChild(b); cells.push(b);
     }
     const d = el('digits');
@@ -318,12 +394,21 @@
       c.classList.toggle('peer', i !== sel && peers.has(i));
       c.classList.toggle('same', i !== sel && sv && v === sv);
       c.classList.toggle('wrong', !!v && !S.puz[i] && v !== S.sol[i]);
-      if (v) { if (c.textContent !== String(v) || c.firstChild && c.firstChild.nodeType !== 3) c.textContent = v; }
-      else if (S.notes[i]) {
-        let h = '<div class="notes">';
-        for (let d = 1; d <= 9; d++) h += '<span>' + ((S.notes[i] >> d) & 1 ? d : '') + '</span>';
-        c.innerHTML = h + '</div>';
-      } else c.textContent = '';
+      const key = v ? 'v' + v : S.notes[i] ? 'n' + S.notes[i] : '';
+      if (c._k !== key) {
+        c._k = key;
+        if (v) c.innerHTML = '<span class="d">' + v + '</span>';
+        else if (key) {
+          let h = '<div class="notes">';
+          for (let d = 1; d <= 9; d++) h += '<span>' + ((S.notes[i] >> d) & 1 ? d : '') + '</span>';
+          c.innerHTML = h + '</div>';
+        } else c.textContent = '';
+      }
+      if (fx && fx.i === i && v && c.firstChild) {
+        c.firstChild.classList.remove('pop', 'shake'); void c.firstChild.offsetWidth;
+        c.firstChild.classList.add(fx.k === 'shake' ? 'shake' : 'pop');
+        if (fx.k === 'hint') { c.classList.remove('hint'); void c.offsetWidth; c.classList.add('hint'); }
+      }
       c.setAttribute('aria-label', 'Row ' + (ROW(i) + 1) + ' column ' + (COL(i) + 1) + (v ? ', ' + v : ', empty'));
     }
     const btns = el('digits').children;
@@ -331,6 +416,18 @@
     el('mistakes').textContent = S.mistakes;
     el('undoBtn').disabled = !history.length || S.done;
     el('mode').value = S.mode;
+    const isLv = S.mode === 'levels';
+    el('lvlNav').hidden = !isLv;
+    el('newLbl').textContent = isLv ? 'Reset' : 'New';
+    el('newBtn').title = isLv ? 'Restart this level' : 'New puzzle';
+    if (isLv) {
+      const st = lv.stars[S.level] || 0;
+      el('lvlLabel').textContent = 'Level ' + S.level;
+      el('lvlLabel').title = st ? 'Best: ' + st + ' star' + (st === 1 ? '' : 's') : 'Not solved yet';
+      el('lvlPrev').disabled = S.level <= 1;
+      el('lvlNext').disabled = S.level >= lv.max;
+    }
+    fx = null;
     sizeFont();
   }
 
@@ -340,14 +437,27 @@
     for (let j = 0; j < 81; j++) { if (ROW(j) === r) groups[0].push(j); if (COL(j) === c) groups[1].push(j); if (BOX(j) === b) groups[2].push(j); }
     for (const g of groups) if (g.every(j => S.val[j] === S.sol[j])) for (const j of g) { cells[j].classList.remove('flash'); void cells[j].offsetWidth; cells[j].classList.add('flash'); }
   }
-  function flashAll() { cells.forEach((c, k) => setTimeout(() => { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }, (ROW(k) + COL(k)) * 25)); }
+  function flashAll() { cells.forEach((c, k) => setTimeout(() => { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }, (ROW(k) + COL(k)) * 22)); }
 
   const fmt = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function showWin() {
-    const label = S.mode === 'daily' ? 'Daily puzzle' : S.mode[0].toUpperCase() + S.mode.slice(1);
-    el('winText').textContent = label + ' solved in ' + fmt(S.elapsed) + ' with ' + S.mistakes + ' mistake' + (S.mistakes === 1 ? '' : 's') +
-      ' and ' + S.hints + ' hint' + (S.hints === 1 ? '' : 's') + '.' + (S.mode === 'daily' ? ' A new daily puzzle appears tomorrow.' : '');
+    const isLv = S.mode === 'levels';
+    el('winTitle').textContent = isLv ? 'Level ' + S.level + ' solved!' : 'Solved!';
+    el('newBtn2').textContent = isLv ? 'Next level' : 'New puzzle';
+    const label = isLv ? 'Level ' + S.level : S.mode === 'daily' ? 'Daily puzzle' : S.mode[0].toUpperCase() + S.mode.slice(1);
+    const stars = isLv ? starsFor(S) : 0;
+    const wt = el('winText'); wt.textContent = '';
+    if (isLv) {
+      const sp = document.createElement('span'); sp.className = 'stars'; sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', stars + ' of 3 stars');
+      for (let k = 0; k < 3; k++) { const t = document.createElement('span'); t.className = 'st' + (k < stars ? '' : ' off'); t.style.setProperty('--i', k); t.textContent = k < stars ? '★' : '☆'; t.setAttribute('aria-hidden', 'true'); sp.appendChild(t); }
+      wt.appendChild(sp); wt.appendChild(document.createTextNode(' '));
+    }
+    wt.appendChild(document.createTextNode(
+      (isLv ? 'Solved' : label + ' solved') + ' in ' + fmt(S.elapsed) + ' with ' + S.mistakes + ' mistake' + (S.mistakes === 1 ? '' : 's') +
+      ' and ' + S.hints + ' hint' + (S.hints === 1 ? '' : 's') + '.' + (S.mode === 'daily' ? ' A new daily puzzle appears tomorrow.' : '') +
+      (isLv && stars < 3 ? ' Solve it with no mistakes and no hints for 3 stars.' : '')));
     el('winOv').classList.add('show');
+    el('newBtn2').focus();
   }
 
   // ---- Layout: largest square board that fits, centred ----
@@ -376,16 +486,52 @@
   el('eraseBtn').addEventListener('click', () => { if (sel >= 0 && !S.puz[sel] && (S.val[sel] || S.notes[sel])) { history.push({ i: sel, val: S.val[sel], notes: S.notes[sel] }); S.val[sel] = 0; S.notes[sel] = 0; save(); render(); } });
   el('undoBtn').addEventListener('click', undo);
   el('hintBtn').addEventListener('click', hint);
-  const confirmNew = () => !S || S.done || S.val.every((v, i) => v === S.puz[i]) || confirm('Start a new puzzle? Progress on this one will be lost.');
-  el('newBtn').addEventListener('click', () => { if (S.mode === 'daily') { el('mode').value = 'medium'; if (confirmNew()) newGame('medium'); else el('mode').value = 'daily'; } else if (confirmNew()) newGame(S.mode); });
-  el('newBtn2').addEventListener('click', () => newGame(S.mode === 'daily' ? 'medium' : S.mode));
-  el('mode').addEventListener('change', e => { save(); const m = e.target.value; if (!load(m)) newGame(m); });
-  const openHelp = () => el('helpOv').classList.add('show');
+  // ---- In-game confirm dialog (replaces window.confirm) ----
+  const cfOv = el('confirmOv');
+  let cfCb = null, cfBack = null;
+  const lockUI = on => document.querySelectorAll('header, .pad, footer').forEach(n => { n.inert = on; });
+  function askConfirm(title, text, yes, cb) {
+    cfCb = cb; cfBack = document.activeElement;
+    el('confirmTitle').textContent = title; el('confirmText').textContent = text; el('confirmYes').textContent = yes;
+    lockUI(true); cfOv.classList.add('show'); el('confirmYes').focus();
+  }
+  function closeConfirm(ok) {
+    if (!cfOv.classList.contains('show')) return;
+    const cb = cfCb, back = cfBack; cfCb = null; cfBack = null;
+    cfOv.classList.remove('show'); lockUI(false);
+    if (back && back.focus && document.contains(back) && !back.disabled) back.focus();
+    if (ok && cb) cb();
+  }
+  el('confirmYes').addEventListener('click', () => closeConfirm(true));
+  el('confirmNo').addEventListener('click', () => closeConfirm(false));
+  cfOv.addEventListener('pointerdown', e => { if (e.target === cfOv) closeConfirm(false); });
+  const inProgress = () => S && !S.done && !S.val.every((v, i) => v === S.puz[i]);
+  function gotoLevel(n) {
+    if (S.mode !== 'levels' || n < 1 || n > lv.max || n === lv.cur) return;
+    const go = () => { lv.cur = n; saveLv(); newGame('levels'); };
+    if (inProgress()) askConfirm('Leave this level?', 'Progress on it will be lost.', 'Leave', go); else go();
+  }
+  el('lvlPrev').addEventListener('click', () => gotoLevel(lv.cur - 1));
+  el('lvlNext').addEventListener('click', () => gotoLevel(lv.cur + 1));
+  el('newBtn').addEventListener('click', () => {
+    const isLv = S.mode === 'levels';
+    const go = () => newGame(S.mode === 'daily' ? 'medium' : S.mode);
+    if (inProgress()) askConfirm(isLv ? 'Restart this level?' : 'Start a new puzzle?', isLv ? 'Progress on it will be lost.' : 'Progress on this one will be lost.', isLv ? 'Restart' : 'New puzzle', go); else go();
+  });
+  el('newBtn2').addEventListener('click', () => { if (S.mode === 'levels') { lv.cur = Math.min(lv.max, S.level + 1); saveLv(); } newGame(S.mode === 'daily' ? 'medium' : S.mode); });
+  el('mode').addEventListener('change', e => { save(); if (e.target.value === 'levels') { lv.cur = Math.min(lv.cur, lv.max); } const m = e.target.value; if (!load(m)) newGame(m); });
+  const openHelp = () => { el('helpOv').classList.add('show'); el('helpClose').focus(); };
   const closeHelp = () => { el('helpOv').classList.remove('show'); store.set('seenHelp', true); };
   el('helpClose').addEventListener('click', closeHelp);
   el('helpLink').addEventListener('click', e => { e.preventDefault(); openHelp(); });
 
   document.addEventListener('keydown', ev => {
+    if (cfOv.classList.contains('show')) {
+      if (ev.key === 'Escape') { ev.preventDefault(); closeConfirm(false); }
+      else if (ev.key === 'Enter') { ev.preventDefault(); closeConfirm(ev.target !== el('confirmNo')); }
+      else if (ev.key === 'Tab') { ev.preventDefault(); (document.activeElement === el('confirmYes') ? el('confirmNo') : el('confirmYes')).focus(); }
+      return;
+    }
     if (el('helpOv').classList.contains('show')) { if (ev.key === 'Escape' || ev.key === 'Enter') closeHelp(); return; }
     if (ev.target && ev.target.tagName === 'SELECT') return;
     const k = ev.key;
@@ -405,11 +551,11 @@
   window.addEventListener('resize', layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(el('main'));
   layout();
-  const startMode = store.get('mode', 'daily');
+  const startMode = store.get('mode', 'levels');
   if (!load(startMode)) newGame(startMode);
   if (!store.get('seenHelp', false)) openHelp();
 
-  window.WGSudoku = { state: () => S && { mode: S.mode, givens: S.puz.filter(Boolean).length, unique: countSolutions(S.puz, 2) === 1, done: S.done, mistakes: S.mistakes }, solveAllButOne() { for (let i = 0; i < 81; i++) if (!S.puz[i]) S.val[i] = S.sol[i]; const last = S.puz.indexOf(0); S.val[last] = 0; sel = last; render(); return S.sol[last]; }, enter: v => setValue(sel, v) };
+  window.WGSudoku = { state: () => S && { mode: S.mode, level: S.level, givens: S.puz.filter(Boolean).length, unique: countSolutions(S.puz, 2) === 1, done: S.done, mistakes: S.mistakes }, solveAllButOne() { for (let i = 0; i < 81; i++) if (!S.puz[i]) S.val[i] = S.sol[i]; const last = S.puz.indexOf(0); S.val[last] = 0; sel = last; render(); return S.sol[last]; }, enter: v => setValue(sel, v) };
 })();
 </script>
 </body>
